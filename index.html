@@ -151,7 +151,7 @@ nav button.on{color:var(--accent);}
 'use strict';
 /* ================= data ================= */
 const KEY='kharcha-data-v1';
-const APPVER='v12';
+const APPVER='v13';
 const CATS=[
   {id:'fuel',    n:'Fuel',            i:'⛽'},
   {id:'daily',   n:'Daily Groceries', i:'🥬'},
@@ -655,14 +655,22 @@ function loanICS(l){
     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kharcha//Loan//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
     'BEGIN:VEVENT','UID:loan-'+(l.id||stamp)+'@kharcha','DTSTAMP:'+stamp,
     'DTSTART:'+d+'T170000','DTEND:'+d+'T173000',
-    'SUMMARY:💰 '+icsEsc(title),'DESCRIPTION:'+icsEsc(desc),
+    'SUMMARY:'+icsEsc(title),'DESCRIPTION:'+icsEsc(desc),
     'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(title),'TRIGGER:PT0S','END:VALARM',
     'END:VEVENT','END:VCALENDAR'
   ].join('\r\n');
 }
+const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function addLoanReminder(l){
   const ics=loanICS(l);
-  if(!ics){toast('Add a return date to the loan first'); return;}
+  if(!ics){toast('Pehle wapsi ki date daalein'); return;}
+  // iPhone (incl. home-screen app): navigate to the calendar data so iOS opens
+  // the native "Add to Calendar" sheet. Downloads don't work in a standalone PWA.
+  if(isIOS()){
+    window.location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics);
+    return;
+  }
+  // Desktop / Android: download the .ics file.
   const blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -707,7 +715,7 @@ function loanDetailSheet(l){
     +'<button class="bigbtn" data-act="lpayadd" data-id="'+l.id+'">Record payment</button>'
     +'<h2 style="margin-top:18px">Payment history</h2><div style="margin:0 -4px">'+pays+'</div>'
     +(l.due
-      ?'<a class="bigbtn ghost mt12" style="display:block;text-align:center;text-decoration:none;color:var(--txt)" href="data:text/calendar;charset=utf-8,'+encodeURIComponent(loanICS(l))+'" download="'+((l.person||'loan').replace(/[^\w]+/g,'_'))+'-return.ics">📅 Add 5pm reminder to iPhone ('+l.due+')</a>'
+      ?'<button class="bigbtn ghost mt12" data-act="loanics" data-id="'+l.id+'">📅 Add 5pm reminder to iPhone ('+l.due+')</button>'
       :'<div class="preview mt12">Add a return date (Edit loan details) to enable a 5pm iPhone reminder.</div>')
     +'<button class="bigbtn ghost mt8" data-act="loaneditopen" data-id="'+l.id+'">Edit loan details</button>'
     +'<button class="bigbtn ghost mt8" data-act="lsettle" data-id="'+l.id+'">'+(l.settled?'Reopen loan':'Mark fully settled ✓')+'</button>'
@@ -1344,6 +1352,7 @@ document.addEventListener('click',e=>{
     }
     case 'loanadd': loanEditSheet({dir:'owe',cur:'PKR'}); break;
     case 'loaneditopen':{const l=S.loans.find(x=>x.id===d.id); if(l) loanEditSheet(l); break;}
+    case 'loanics':{const l=S.loans.find(x=>x.id===d.id); if(l) addLoanReminder(l); break;}
     case 'lsave':{
       const person=document.getElementById('lperson').value.trim();
       const amt=parseFloat(document.getElementById('lamt').value);
@@ -1355,12 +1364,14 @@ document.addEventListener('click',e=>{
         start:document.getElementById('lstart').value||todayStr(),
         due:document.getElementById('ldue').value||'',
         note:document.getElementById('lnote').value.trim()};
-      const isNewLoan=!d.id;
-      if(d.id){const ex=S.loans.find(x=>x.id===d.id); obj.rate=ex.rate||rate(); Object.assign(ex,obj);}
+      const existing=d.id?S.loans.find(x=>x.id===d.id):null;
+      const prevDue=existing?existing.due:'';
+      if(existing){obj.rate=existing.rate||rate(); Object.assign(existing,obj);}
       else{obj.id=uid(); obj.payments=[]; obj.settled=false; obj.rate=rate(); S.loans.push(obj);}
+      const saved=existing||obj;
       view.tab='loan'; save(); closeSheet(); render();
-      // Auto-offer the native 5pm iPhone reminder for a brand-new loan with a return date.
-      if(isNewLoan && obj.due){ addLoanReminder(obj); toast('📅 Tap "Add" to save the 5pm reminder'); }
+      // Whenever a return date is newly set or changed, open the native iPhone reminder.
+      if(saved.due && saved.due!==prevDue) addLoanReminder(saved);
       break;
     }
     case 'lpayadd':{
