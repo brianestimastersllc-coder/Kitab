@@ -151,7 +151,7 @@ nav button.on{color:var(--accent);}
 'use strict';
 /* ================= data ================= */
 const KEY='kharcha-data-v1';
-const APPVER='v14';
+const APPVER='v15';
 const CATS=[
   {id:'fuel',    n:'Fuel',            i:'⛽'},
   {id:'daily',   n:'Daily Groceries', i:'🥬'},
@@ -630,12 +630,12 @@ function loansHTML(){
     +'<div class="card"><div class="lbl">You owe</div><div class="val neg">'+fmt(so)+'</div><div class="sub">'+owe.length+' active</div></div>'
     +'<div class="card"><div class="lbl">Owed to you</div><div class="val pos">'+fmt(sl)+'</div><div class="sub">'+lent.length+' active</div></div>'
     +'<div class="card"><div class="lbl">Net</div><div class="val '+(sl-so>=0?'pos':'neg')+'">'+fmt(sl-so)+'</div><div class="sub">position</div></div></div>';
-  if(!S.loans.length) h+='<div class="empty">No loans yet.<br>Track anything you owe or lent below 👇</div>';
+  h+='<button class="bigbtn mt12" data-act="loanadd">+ Add loan</button>';
+  if(!S.loans.length) h+='<div class="empty">No loans yet.<br>Track anything you owe or lent above 👆</div>';
   if(owe.length) h+='<h2>🔻 I owe</h2><div class="panel" style="padding:2px 14px">'+owe.map(loanRow).join('')+'</div>';
   if(lent.length) h+='<h2>🔺 Owed to me</h2><div class="panel" style="padding:2px 14px">'+lent.map(loanRow).join('')+'</div>';
   const done=S.loans.filter(l=>l.settled);
   if(done.length) h+='<h2>✓ Settled</h2><div class="panel" style="padding:2px 14px">'+done.map(loanRow).join('')+'</div>';
-  h+='<button class="bigbtn mt12" data-act="loanadd">+ Add loan</button>';
   return h;
 }
 
@@ -660,28 +660,20 @@ function loanICS(l){
     'END:VEVENT','END:VCALENDAR'
   ].join('\r\n');
 }
+// Link to the helper page (cal.html). Opened in a new tab it runs in real Safari,
+// where the calendar event can actually be added — unlike inside the home-screen app.
+function loanReminderURL(l){
+  if(!l.due) return null;
+  const date=l.due.replace(/-/g,'');
+  const title=l.dir==='owe'?('Repay '+(l.person||'loan')):('Collect loan from '+(l.person||''));
+  const rem=loanRemaining(l), amtTxt=l.cur==='USD'?fmtUSD(rem):fmt(rem);
+  const note=(l.dir==='owe'?'You owe ':'Owed to you: ')+amtTxt+(l.note?(' — '+l.note):'');
+  return 'cal.html?date='+date+'&title='+encodeURIComponent(title)+'&note='+encodeURIComponent(note);
+}
 function addLoanReminder(l){
-  const ics=loanICS(l);
-  if(!ics){toast('Pehle wapsi ki date daalein'); return;}
-  const fname=((l.person||'loan').replace(/[^\w]+/g,'_'))+'-return.ics';
-  const blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
-  // Primary (works in the iPhone home-screen app): hand the .ics to iOS via the
-  // native Share sheet, where "Add to Calendar" / Calendar appears.
-  try{
-    if(navigator.canShare){
-      const file=new File([blob],fname,{type:'text/calendar'});
-      if(navigator.canShare({files:[file]})){
-        navigator.share({files:[file], title:'Loan return reminder'}).catch(()=>{});
-        return;
-      }
-    }
-  }catch(e){/* fall through to download */}
-  // Desktop / Android fallback: download the .ics file.
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url; a.download=fname;
-  document.body.appendChild(a); a.click();
-  setTimeout(()=>{a.remove(); URL.revokeObjectURL(url);}, 5000);
+  const u=loanReminderURL(l);
+  if(!u){toast('Pehle wapsi ki date daalein'); return;}
+  window.open(u,'_blank');
 }
 
 function loanEditSheet(l){
@@ -720,7 +712,7 @@ function loanDetailSheet(l){
     +'<button class="bigbtn" data-act="lpayadd" data-id="'+l.id+'">Record payment</button>'
     +'<h2 style="margin-top:18px">Payment history</h2><div style="margin:0 -4px">'+pays+'</div>'
     +(l.due
-      ?'<button class="bigbtn ghost mt12" data-act="loanics" data-id="'+l.id+'">📅 Add 5pm reminder to iPhone ('+l.due+')</button>'
+      ?'<a class="bigbtn ghost mt12" style="display:block;text-align:center;text-decoration:none;color:var(--txt)" target="_blank" rel="noopener" href="'+loanReminderURL(l)+'">📅 Add 5pm reminder to iPhone ('+l.due+')</a>'
       :'<div class="preview mt12">Add a return date (Edit loan details) to enable a 5pm iPhone reminder.</div>')
     +'<button class="bigbtn ghost mt8" data-act="loaneditopen" data-id="'+l.id+'">Edit loan details</button>'
     +'<button class="bigbtn ghost mt8" data-act="lsettle" data-id="'+l.id+'">'+(l.settled?'Reopen loan':'Mark fully settled ✓')+'</button>'

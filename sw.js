@@ -1,5 +1,5 @@
-const CACHE = 'kharcha-v14';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CACHE = 'kharcha-v15';
+const ASSETS = ['./', './index.html', './cal.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 // Precache the whole app on install so it works with no signal from then on.
 self.addEventListener('install', e => {
@@ -25,11 +25,13 @@ self.addEventListener('fetch', e => {
 
   // Opening the app (a navigation): serve the saved copy from the phone INSTANTLY,
   // and quietly refresh it in the background for next time. Works fully offline.
+  // The reminder helper (cal.html) is its own page — serve it, not the app shell.
   if (req.mode === 'navigate') {
+    const shell = url.pathname.endsWith('/cal.html') ? './cal.html' : './index.html';
     e.respondWith(
-      caches.match('./index.html').then(cached => {
+      caches.match(shell).then(cached => {
         const fresh = fetch(req).then(res => {
-          if (res.ok) caches.open(CACHE).then(c => c.put('./index.html', res.clone()));
+          if (res.ok) caches.open(CACHE).then(c => c.put(shell, res.clone()));
           return res;
         }).catch(() => cached);
         return cached || fresh;

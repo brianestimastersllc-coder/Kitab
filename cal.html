@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add Reminder</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:#0e1613;color:#eaf2ee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center}
+.card{max-width:380px;width:100%}
+.ico{font-size:52px;margin-bottom:6px}
+h1{font-size:21px;margin:6px 0}
+.d{color:#8fa69c;font-size:15px;line-height:1.7}
+.b{display:block;background:#10b981;color:#04120c;font-weight:800;font-size:18px;
+  padding:16px;border-radius:14px;text-decoration:none;margin:20px 0 10px;cursor:pointer;border:none;width:100%}
+.b2{display:block;color:#10b981;font-size:15px;text-decoration:none;margin-top:10px;padding:8px}
+.tip{background:#17211d;border:1px solid #26352f;border-radius:14px;padding:14px;font-size:13px;color:#8fa69c;line-height:1.7;margin-top:18px;text-align:left}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="ico">📅</div>
+  <h1 id="t">Loan reminder</h1>
+  <div class="d" id="d"></div>
+  <a class="b" id="go">➕ Add to iPhone Calendar</a>
+  <a class="b2" id="dl">…or download the reminder file</a>
+  <div class="tip">After tapping, iPhone opens the event — choose <b>Add</b> (top-right). It will alert you at <b>5:00 PM</b> on the day, with sound. You can close this tab afterwards.</div>
+</div>
+<script>
+'use strict';
+function esc(s){return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');}
+function pad(n){return String(n).padStart(2,'0');}
+var p=new URLSearchParams(location.search);
+var date=(p.get('date')||'').replace(/[^0-9]/g,'');   // YYYYMMDD
+var title=p.get('title')||'Loan reminder';
+var note=p.get('note')||'';
+document.getElementById('t').textContent=title;
+var pretty=date.length===8?(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+' · 5:00 PM'):'';
+document.getElementById('d').innerHTML=pretty+(note?('<br>'+note.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];})):'');
+var now=new Date();
+var stamp=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+pad(now.getUTCSeconds())+'Z';
+var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Kharcha//Loan//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+  'BEGIN:VEVENT','UID:loan-'+stamp+'-'+Math.random().toString(36).slice(2)+'@kharcha','DTSTAMP:'+stamp,
+  'DTSTART:'+date+'T170000','DTEND:'+date+'T173000',
+  'SUMMARY:'+esc(title),'DESCRIPTION:'+esc(note),
+  'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(title),'TRIGGER:PT0S','END:VALARM',
+  'END:VEVENT','END:VCALENDAR'].join('\r\n');
+var blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
+var url=URL.createObjectURL(blob);
+// Primary: navigate to the calendar blob — in real Safari this opens the "Add to Calendar" preview.
+document.getElementById('go').addEventListener('click',function(e){e.preventDefault();window.location.href=url;});
+// Secondary: an actual file download, in case the preview path is not offered.
+var dl=document.getElementById('dl');
+dl.href=url; dl.setAttribute('download','loan-reminder.ics');
+</script>
+</body>
+</html>
